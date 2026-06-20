@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hornet Log</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0E1A1B;
+    --surface: #15282A;
+    --surface-2: #1D3134;
+    --line: #2C4548;
+    --amber: #F4A93C;
+    --amber-ink: #1A1208;
+    --teal: #57D6CA;
+    --text: #F2EFE6;
+    --text-dim: #8AA6A8;
+    --text-faint: #5C7679;
+    --danger: #E0654F;
+    --radius: 14px;
+    color-scheme: dark;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  img, svg { display: block; }
+
+  body {
+    background: var(--bg);
+    background-image: radial-gradient(ellipse 600px 300px at 50% 0%, rgba(244,169,60,0.07), transparent 70%);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .bike-icon {
+    width: 60px;
+    height: 32px;
+    color: var(--teal);
+    flex-shrink: 0;
+  }
+
+  .header h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .header p {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+    margin-top: 3px;
+  }
+
+  /* Cluster (dashboard) */
+  .cluster {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+
+  .cluster-main {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+
+  .cluster-label {
+    display: block;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.24em;
+    color: var(--text-dim);
+  }
+
+  .cluster-value {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 3rem;
+    color: var(--amber);
+    line-height: 1.1;
+    margin-top: 4px;
+  }
+
+  .cluster-value .unit {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--text-dim);
+    margin-left: 8px;
+  }
+
+  /* Gauge trend chart */
+  .gauge-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 12px 2px 4px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  .gauge-chart::-webkit-scrollbar { display: none; }
+
+  .chart-empty {
+    font-size: 0.78rem;
+    color: var(--text-faint);
+    line-height: 1.5;
+    padding: 12px 4px;
+    text-align: center;
+    width: 100%;
+  }
+
+  .gauge-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 30px;
+    flex-shrink: 0;
+  }
+
+  .gauge-col.avg-col {
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px dashed var(--line);
+  }
+
+  .gauge-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--amber);
+  }
+
+  .gauge-col.avg-col .gauge-value { color: var(--teal); }
+
+  .segments {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+    height: 64px;
+    width: 16px;
+  }
+
+  .segment {
+    height: 4px;
+    border-radius: 1px;
+    background: var(--line);
+  }
+
+  .segment.filled { background: var(--amber); }
+  .gauge-col.avg-col .segment.filled { background: var(--teal); }
+
+  .gauge-label {
+    font-size: 0.6rem;
+    color: var(--text-faint);
+    letter-spacing: 0.06em;
+  }
+
+  /* Stats grid */
+  .cluster-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .stat {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .stat-label {
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--text-faint);
+  }
+
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--text);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+
+  .card-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+
+  /* Form */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .field-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .field-row .field { flex: 1; }
+
+  label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--text-faint);
+  }
+
+  input {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 11px 12px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.95rem;
+    width: 100%;
+  }
+
+  input:focus {
+    outline: none;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(87, 214, 202, 0.15);
+  }
+
+  .hint {
+    font-size: 0.74rem;
+    color: var(--text-faint);
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--amber);
+    color: var(--amber-ink);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 0.82rem;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+  }
+
+  .btn-primary:hover { background: #ffb957; }
+  .btn-primary:active { transform: translateY(1px); }
+
+  .btn-text {
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.78rem;
+    text-decoration: underline;
+    text-align: center;
+    padding: 10px 0 0;
+    cursor: pointer;
+  }
+
+  /* History list */
+  .entry-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .entry-row:last-child { border-bottom: none; }
+
+  .entry-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .entry-date {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .entry-meta {
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    letter-spacing: 0.02em;
+  }
+
+  .entry-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .entry-mileage {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 1.02rem;
+    color: var(--amber);
+    white-space: nowrap;
+  }
+
+  .entry-mileage.good { color: var(--teal); }
+
+  .entry-mileage .entry-unit {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 500;
+    font-size: 0.65rem;
+    color: var(--text-faint);
+    margin-left: 3px;
+  }
+
+  .entry-warn {
+    font-size: 0.95rem;
+    color: var(--danger);
+    cursor: default;
+  }
+
+  .entry-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .icon-btn {
+    background: none;
+    border: none;
+    color: var(--text-faint);
+    padding: 4px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: color 0.15s;
+  }
+  .icon-btn:hover { color: var(--text); }
+  .icon-btn.delete.confirm { color: var(--danger); }
+  .icon-btn:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-faint);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    padding: 18px 4px;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    line-height: 1.7;
+    margin-top: 8px;
+  }
+
+  .footer .danger-link {
+    color: var(--danger);
+    text-decoration: underline;
+    background: none;
+    border: none;
+    font-size: 0.7rem;
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+  }
+
+  @media (max-width: 360px) {
+    .field-row { flex-direction: column; gap: 14px; }
+    .field-row .field { margin-bottom: 0; }
+    .cluster-value { font-size: 2.5rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="header">
+    <svg class="bike-icon" viewBox="0 0 100 50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="18" cy="38" r="9"/>
+      <circle cx="80" cy="38" r="9"/>
+      <path d="M18 38 L34 24 L54 24 L62 38 L80 38"/>
+      <path d="M40 24 L46 14 L60 14"/>
+      <path d="M34 24 L30 38"/>
+      <path d="M62 38 L70 22 L78 22"/>
+    </svg>
+    <div>
+      <h1>Hornet Log</h1>
+      <p>Honda CB Hornet 2.0 &middot; Fuel &amp; Mileage</p>
+    </div>
+  </header>
+
+  <section class="cluster">
+    <div class="cluster-main">
+      <span class="cluster-label">Avg Mileage</span>
+      <div class="cluster-value"><span id="avgMileage">--</span><span class="unit">km/l</span></div>
+    </div>
+
+    <div class="gauge-chart" id="gaugeChart"></div>
+
+    <div class="cluster-grid">
+      <div class="stat">
+        <span class="stat-label">Total Distance</span>
+        <span class="stat-value" id="totalDistance">--</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Fuel Logged</span>
+        <span class="stat-value" id="totalFuel">--</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Total Spent</span>
+        <span class="stat-value" id="totalSpent">--</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Last Fill</span>
+        <span class="stat-value" id="lastFill">--</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Log a Fill-up</h2>
+    <form id="entryForm">
+      <div class="field">
+        <label for="date">Date</label>
+        <input type="date" id="date" required>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="odo">Odometer (km)</label>
+          <input type="number" id="odo" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 12450" required>
+        </div>
+        <div class="field">
+          <label for="fuel">Fuel filled (L)</label>
+          <input type="number" id="fuel" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 8.20" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="cost">Amount spent (optional)</label>
+        <input type="number" id="cost" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 850">
+      </div>
+      <p class="hint">Mileage is worked out between fills, assuming you top up to a full tank each time.</p>
+      <button type="submit" class="btn-primary" id="submitBtn">Add Entry</button>
+      <button type="button" class="btn-text" id="cancelEdit" hidden>Cancel edit</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Ride Log</h2>
+    <div id="historyList"></div>
+  </section>
+
+  <p class="footer">
+    Entries are saved automatically on this device.<br>
+    <button class="danger-link" id="clearAll" type="button">Clear all data</button>
+  </p>
+
+</div>
+
+<script>
+  const STORAGE_KEY = 'hornet-fuel-entries';
+  const PENCIL_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const TRASH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+
+  let entries = [];
+  let editingId = null;
+  let pendingDeleteId = null;
+  let pendingDeleteTimer = null;
+  let pendingClear = false;
+  let pendingClearTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function formatDateShort(dateStr) {
+    const [, m, d] = dateStr.split('-');
+    return `${d}/${m}`;
+  }
+
+  function formatDateLong(dateStr) {
+    const [y, m, d] = dateStr.split('-');
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${d} ${months[parseInt(m, 10) - 1]} ${y}`;
+  }
+
+  function formatAmount(n) {
+    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  /* ---------- Storage ---------- */
+  async function loadEntries() {
+    try {
+      const result = await window.storage.get(STORAGE_KEY);
+      entries = result ? JSON.parse(result.value) : [];
+    } catch (e) {
+      entries = [];
+    }
+  }
+
+  async function persist() {
+    try {
+      await window.storage.set(STORAGE_KEY, JSON.stringify(entries));
+    } catch (e) {
+      console.error('Could not save entries', e);
+    }
+  }
+
+  /* ---------- Calculations ---------- */
+  function getSorted() {
+    return [...entries].sort((a, b) => (a.odo - b.odo) || a.date.localeCompare(b.date));
+  }
+
+  function computeRows() {
+    const sorted = getSorted();
+    return sorted.map((entry, i) => {
+      let distance = null, mileage = null, valid = true;
+      if (i > 0) {
+        const prev = sorted[i - 1];
+        distance = entry.odo - prev.odo;
+        if (distance <= 0 || !prev.fuel) {
+          valid = false;
+        } else {
+          mileage = distance / prev.fuel;
+        }
+      }
+      return { ...entry, distance, mileage, valid };
+    });
+  }
+
+  function computeStats(rows) {
+    if (rows.length < 2) return null;
+    const first = rows[0], last = rows[rows.length - 1];
+    const totalDistance = last.odo - first.odo;
+    const totalFuel = rows.slice(0, -1).reduce((s, r) => s + r.fuel, 0);
+    const totalSpent = rows.reduce((s, r) => s + (r.cost || 0), 0);
+    const totalFuelLogged = rows.reduce((s, r) => s + r.fuel, 0);
+    const avgMileage = (totalDistance > 0 && totalFuel > 0) ? totalDistance / totalFuel : null;
+    return { totalDistance, totalFuel, totalSpent, totalFuelLogged, avgMileage, lastFillDate: last.date };
+  }
+
+  /* ---------- Render ---------- */
+  function render() {
+    const rows = computeRows();
+    renderCluster(rows);
+    renderTrend(rows);
+    renderHistory(rows);
+  }
+
+  function renderCluster(rows) {
+    const stats = computeStats(rows);
+    if (!stats) {
+      $('avgMileage').textContent = '--';
+      $('totalDistance').textContent = rows.length ? `${rows[rows.length-1].odo.toLocaleString()} km` : '—';
+      $('totalFuel').textContent = rows.length ? `${rows.reduce((s, r) => s + r.fuel, 0).toFixed(2)} L` : '—';
+      $('totalSpent').textContent = rows.length ? formatAmount(rows.reduce((s, r) => s + (r.cost || 0), 0)) : '—';
+      $('lastFill').textContent = rows.length ? formatDateLong(rows[rows.length - 1].date) : '—';
+      return;
+    }
+    $('avgMileage').textContent = stats.avgMileage !== null ? stats.avgMileage.toFixed(1) : '--';
+    $('totalDistance').textContent = `${stats.totalDistance.toLocaleString()} km`;
+    $('totalFuel').textContent = `${stats.totalFuelLogged.toFixed(2)} L`;
+    $('totalSpent').textContent = formatAmount(stats.totalSpent);
+    $('lastFill').textContent = formatDateLong(stats.lastFillDate);
+  }
+
+  function renderTrend(rows) {
+    const chart = $('gaugeChart');
+    chart.innerHTML = '';
+    const valid = rows.filter(r => r.mileage !== null && r.valid);
+    if (valid.length === 0) {
+      chart.innerHTML = '<p class="chart-empty">Add a second fill-up to see your mileage trend here.</p>';
+      return;
+    }
+    const stats = computeStats(rows);
+    const recent = valid.slice(-8);
+    const values = recent.map(r => r.mileage);
+    if (stats && stats.avgMileage !== null) values.push(stats.avgMileage);
+    const scaleMax = Math.max(...values) * 1.15;
+    const SEGMENTS = 12;
+
+    recent.forEach(r => {
+      chart.appendChild(buildGaugeCol(r.mileage, formatDateShort(r.date), scaleMax, SEGMENTS, false));
+    });
+
+    if (stats && stats.avgMileage !== null) {
+      chart.appendChild(buildGaugeCol(stats.avgMileage, 'AVG', scaleMax, SEGMENTS, true));
+    }
+  }
+
+  function buildGaugeCol(value, label, scaleMax, segmentCount, isAvg) {
+    const col = document.createElement('div');
+    col.className = 'gauge-col' + (isAvg ? ' avg-col' : '');
+
+    const val = document.createElement('span');
+    val.className = 'gauge-value';
+    val.textContent = value.toFixed(1);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'segments';
+    const filled = Math.max(1, Math.round((value / scaleMax) * segmentCount));
+    for (let i = 0; i < segmentCount; i++) {
+      const seg = document.createElement('div');
+      seg.className = 'segment' + (i < filled ? ' filled' : '');
+      wrap.appendChild(seg);
+    }
+
+    const lab = document.createElement('span');
+    lab.className = 'gauge-label';
+    lab.textContent = label;
+
+    col.appendChild(val);
+    col.appendChild(wrap);
+    col.appendChild(lab);
+    return col;
+  }
+
+  function renderHistory(rows) {
+    const list = $('historyList');
+    list.innerHTML = '';
+    if (rows.length === 0) {
+      list.innerHTML = '<p class="empty-state">No fill-ups logged yet. Add your first one above to start tracking your Hornet&rsquo;s mileage.</p>';
+      return;
+    }
+    const stats = computeStats(rows);
+
+    [...rows].reverse().forEach(r => {
+      const row = document.createElement('div');
+      row.className = 'entry-row';
+
+      const left = document.createElement('div');
+      left.className = 'entry-left';
+
+      const date = document.createElement('span');
+      date.className = 'entry-date';
+      date.textContent = formatDateLong(r.date);
+
+      const meta = document.createElement('span');
+      meta.className = 'entry-meta';
+      let metaText = `Odo ${r.odo.toLocaleString()} km \u00b7 ${r.fuel.toFixed(2)} L`;
+      if (r.cost) metaText += ` \u00b7 ${formatAmount(r.cost)}`;
+      if (r.distance !== null) metaText += ` \u00b7 ${r.distance >= 0 ? '+' : ''}${r.distance.toLocaleString()} km`;
+      meta.textContent = metaText;
+
+      left.appendChild(date);
+      left.appendChild(meta);
+
+      const right = document.createElement('div');
+      right.className = 'entry-right';
+
+      if (r.mileage !== null) {
+        const mileage = document.createElement('span');
+        mileage.className = 'entry-mileage' + (stats && stats.avgMileage !== null && r.mileage >= stats.avgMileage ? ' good' : '');
+        mileage.textContent = r.mileage.toFixed(1);
+        const unit = document.createElement('span');
+        unit.className = 'entry-unit';
+        unit.textContent = 'km/l';
+        mileage.appendChild(unit);
+        right.appendChild(mileage);
+      } else if (r.distance !== null && !r.valid) {
+        const warn = document.createElement('span');
+        warn.className = 'entry-warn';
+        warn.title = 'Odometer reading is not higher than the previous entry';
+        warn.textContent = '\u26A0';
+        right.appendChild(warn);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'entry-actions';
+      actions.appendChild(iconButton('edit', PENCIL_SVG, () => startEdit(r.id)));
+      const delBtn = iconButton('delete', TRASH_SVG, () => deleteEntry(r.id));
+      if (pendingDeleteId === r.id) {
+        delBtn.classList.add('confirm');
+        delBtn.title = 'Tap again to delete';
+      } else {
+        delBtn.title = 'Delete entry';
+      }
+      actions.appendChild(delBtn);
+      right.appendChild(actions);
+
+      row.appendChild(left);
+      row.appendChild(right);
+      list.appendChild(row);
+    });
+  }
+
+  function iconButton(type, svg, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'icon-btn ' + type;
+    btn.innerHTML = svg;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  /* ---------- Actions ---------- */
+  function startEdit(id) {
+    const entry = entries.find(e => e.id === id);
+    if (!entry) return;
+    $('date').value = entry.date;
+    $('odo').value = entry.odo;
+    $('fuel').value = entry.fuel;
+    $('cost').value = entry.cost || '';
+    editingId = id;
+    $('submitBtn').textContent = 'Save Changes';
+    $('cancelEdit').hidden = false;
+    $('entryForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function resetForm() {
+    editingId = null;
+    $('entryForm').reset();
+    $('date').value = todayStr();
+    $('submitBtn').textContent = 'Add Entry';
+    $('cancelEdit').hidden = true;
+  }
+
+  function deleteEntry(id) {
+    if (pendingDeleteId === id) {
+      entries = entries.filter(e => e.id !== id);
+      pendingDeleteId = null;
+      clearTimeout(pendingDeleteTimer);
+      persist();
+      render();
+    } else {
+      pendingDeleteId = id;
+      clearTimeout(pendingDeleteTimer);
+      pendingDeleteTimer = setTimeout(() => { pendingDeleteId = null; render(); }, 2500);
+      render();
+    }
+  }
+
+  /* ---------- Init ---------- */
+  $('entryForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const date = $('date').value;
+    const odo = parseFloat($('odo').value);
+    const fuel = parseFloat($('fuel').value);
+    const costRaw = $('cost').value;
+    const cost = costRaw === '' ? 0 : parseFloat(costRaw);
+
+    if (!date || isNaN(odo) || odo < 0 || isNaN(fuel) || fuel <= 0) return;
+
+    if (editingId) {
+      const idx = entries.findIndex(en => en.id === editingId);
+      if (idx > -1) entries[idx] = { ...entries[idx], date, odo, fuel, cost };
+    } else {
+      entries.push({ id: uid(), date, odo, fuel, cost });
+    }
+
+    await persist();
+    resetForm();
+    render();
+  });
+
+  $('cancelEdit').addEventListener('click', resetForm);
+
+  $('clearAll').addEventListener('click', async () => {
+    if (pendingClear) {
+      entries = [];
+      await persist();
+      pendingClear = false;
+      $('clearAll').textContent = 'Clear all data';
+      resetForm();
+      render();
+    } else {
+      pendingClear = true;
+      $('clearAll').textContent = 'Tap again to confirm';
+      clearTimeout(pendingClearTimer);
+      pendingClearTimer = setTimeout(() => {
+        pendingClear = false;
+        $('clearAll').textContent = 'Clear all data';
+      }, 3000);
+    }
+  });
+
+  (async function init() {
+    $('date').value = todayStr();
+    await loadEntries();
+    render();
+  })();
+</script>
+</body>
+</html>
